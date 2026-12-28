@@ -259,6 +259,9 @@ const server = Bun.serve({
   hostname: HOST,
   // Photos are shrunk in the browser before they are sent, so 10 MB is plenty for any form.
   maxRequestBodySize: 10 * 1024 * 1024,
+  // A long report from a far-away database (the shop PC talking to Neon in Frankfurt) can take more
+  // than Bun's usual 10 seconds; the connection is kept open for up to two minutes instead.
+  idleTimeout: 120,
   async fetch(req) {
     return withHeaders(await handle(req), req);
   },
