@@ -34,6 +34,9 @@ setSqlite(db);
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
+-- The garage's own logo pictures (base64), kept with its records so the code carries only a plain emblem.
+-- name: 'logo' (screens, sign-in) or 'logo-doc' (the dark band of printed papers).
+CREATE TABLE IF NOT EXISTS brand_files (name TEXT PRIMARY KEY, type TEXT NOT NULL, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, username TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL, role TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1,

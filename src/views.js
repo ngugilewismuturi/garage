@@ -84,7 +84,7 @@ ${iconLinks(garageName)}
 <style>@media print{.no-print,.side,.top{display:none!important}.main{margin:0!important}body{background:#fff}}</style></head><body class="app">
 <aside class="side" id="side">
   <div class="logo-block">
-    <img src="/public/logo.webp" alt="">
+    <img src="/brand/logo" alt="">
     <div><div class="lg-name">${nameMark(garageName)}</div><small>Garage records</small></div>
   </div>
   <div class="side-user">

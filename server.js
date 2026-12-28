@@ -112,7 +112,7 @@ ${iconLinks(g.garage_name)}
 <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="background:#fff;border-radius:14px;max-width:420px;width:100%;padding:30px 28px">
     <div style="text-align:center;margin-bottom:18px">
-      <img src="/public/logo.webp" alt="" style="width:96px;height:96px;border-radius:10px">
+      <img src="/brand/logo" alt="" style="width:96px;height:96px;border-radius:10px;object-fit:contain;background:#000">
       <h1 style="margin:14px 0 2px;font-size:22px;letter-spacing:.5px">${nameMark(g.garage_name).replace(/<\/?span>/g, "")}</h1>
       <div class="muted" style="font-size:13px">Garage records</div>
     </div>
@@ -125,6 +125,13 @@ ${iconLinks(g.garage_name)}
     <p class="muted" style="font-size:12px;margin-top:16px">Each person has their own login. Sign out when you leave a shared computer.</p>
   </div>
 </div></body></html>`, { status, headers: { "content-type": "text/html; charset=utf-8" } });
+}
+
+async function brandFile(req, name) {
+  const r = await Q.get("SELECT type, data FROM brand_files WHERE name = ?", name);
+  if (!r) return serveFile(req, name === "logo" ? "/public/logo.webp" : "/public/logo-header.webp");
+  const type = /^image\/(png|jpeg|webp)$/.test(r.type) ? r.type : "application/octet-stream";
+  return new Response(Buffer.from(r.data, "base64"), { headers: { "content-type": type, "Cache-Control": "public, max-age=600" } });
 }
 
 function serveFile(req, pathname) {
@@ -174,6 +181,8 @@ async function handle(req) {
   }
   if (path.startsWith("/public/")) return serveFile(req, path);
   if (path === "/favicon.ico") return serveFile(req, "/public/favicon.ico");
+  // The garage's own logo from its records, or the plain emblem when it has none.
+  if (path === "/brand/logo" || path === "/brand/logo-doc") return brandFile(req, path.slice(7));
   if (path === "/manifest.webmanifest") return manifest();
 
   if (req.method === "POST" && path === "/login") {

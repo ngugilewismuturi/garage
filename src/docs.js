@@ -54,8 +54,12 @@ async function band(title, noLabel, number, tags = []) {
   const gName = g.garage_name || "My Garage";
   const legal = [gName, g.garage_kra_pin ? `KRA PIN ${g.garage_kra_pin}` : ""].filter(Boolean).map(esc).join(" &nbsp;·&nbsp; ");
   const size = title.length > 12 ? " t-s" : title.length > 9 ? " t-m" : "";
+  // The garage's own logo for papers already shows its name; the plain emblem gets the name beside it.
+  const ownDocLogo = !!(await Q.get("SELECT name FROM brand_files WHERE name = 'logo-doc'"));
   return `<header class="band">
-  <div class="brand"><div class="mark"><img class="emblem" src="/public/logo-header.webp" alt=""><div class="wm">${nameMark(gName)}</div></div><div class="legal">${legal}</div></div>
+  <div class="brand">${ownDocLogo
+    ? `<img class="logo" src="/brand/logo-doc" alt="${esc(gName)}">`
+    : `<div class="mark"><img class="emblem" src="/brand/logo-doc" alt=""><div class="wm">${nameMark(gName)}</div></div>`}<div class="legal">${legal}</div></div>
   <div class="ti">
     <div class="tname${size}">${esc(title)}</div>
     <div class="tno">${esc(noLabel)}<i>:</i><b>${esc(number || "—")}</b></div>
