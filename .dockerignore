@@ -1,0 +1,13 @@
+# Render builds from the program files only (see Dockerfile). Never the records, photos, backups,
+# test copies, online.env (the database password), logs or builds.
+*
+!package.json
+!server.js
+!src/
+!public/
+!scripts/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.env

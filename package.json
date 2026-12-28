@@ -1,0 +1,11 @@
+{
+  "name": "garage-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Garage records system: on a shop network with one database file, or online on Render and Neon",
+  "type": "module",
+  "scripts": {
+    "start": "bun run server.js",
+    "backup": "bun run src/backup.js"
+  }
+}

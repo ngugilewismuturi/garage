@@ -1,0 +1,31 @@
+# Git (GitHub) keeps only the program and its guides. Everything else in this folder stays on this
+# computer: the shop's records (data, shop-copy), photos, backups, test copies, online.env (the online
+# database password), the Oracle kit's private settings, logs and the desktop .exe.
+/*
+!/.gitignore
+!/.gitattributes
+!/.dockerignore
+!/Dockerfile
+!/package.json
+!/server.js
+!/src/
+!/public/
+!/scripts/
+!/*.md
+!/*.bat
+!/setup-ubuntu.sh
+# Working notes for Freebuff stay on this computer too:
+/FREEBUFF-*.md
+/ONLINE-TASKS.md
+# Never, wherever they are:
+*.db
+*.db-wal
+*.db-shm
+*.db.bak
+*.log
+*.env
+.env*
+*.key
+*.pem
+*.ppk
+*.exe

@@ -1,0 +1,99 @@
+/* A4 documents. Dark header band, clear table, terms and signatures at the bottom. */
+@page{size:A4;margin:12mm 12mm 12mm}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#ececec}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a;font-size:10.3pt;line-height:1.42}
+.sheet{width:210mm;min-height:297mm;background:#fff;margin:16px auto;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 3px 18px rgba(0,0,0,.18);padding:0 12mm}
+.toolbar{max-width:210mm;margin:14px auto 0;display:flex;gap:8px;justify-content:flex-end}
+.toolbar button,.toolbar a{font:inherit;font-size:10pt;padding:7px 14px;border-radius:6px;border:1px solid #bbb;background:#fff;cursor:pointer;text-decoration:none;color:#111}
+.toolbar button.primary{background:#111;color:#fff;border-color:#111}
+.watermark{position:absolute;top:38%;left:0;right:0;text-align:center;font-size:90pt;font-weight:800;color:rgba(200,0,0,.13);transform:rotate(-24deg);pointer-events:none}
+
+/* header band */
+.dh{display:flex;justify-content:space-between;gap:8mm;align-items:flex-start;background:#333333;color:#fff;padding:9mm 12mm 7mm;margin:0 -12mm 0!important;border-bottom:3mm solid #f2b705}
+.dh .who-h{display:flex;gap:4mm;align-items:flex-start;max-width:98mm}
+.dh img.logo{width:24mm;height:24mm;border-radius:0;object-fit:contain;background:transparent;padding:0;flex:none}
+.dh .gname{font-size:14pt;font-weight:800;letter-spacing:.5pt;line-height:1.15;text-transform:uppercase;color:#fff}
+.dh .gaddr{font-size:8.4pt;color:#cfcfcf;white-space:pre-line;margin-top:1.5mm}
+.dh .gpin{font-size:8.4pt;color:#cfcfcf;margin-top:1mm}
+.dh .gpin b{color:#fff}
+.dh .ti{text-align:right;min-width:58mm}
+.dh .ti .tname{font-size:30pt;font-weight:700;letter-spacing:1pt;text-transform:uppercase;color:#fff;line-height:1}
+.dh .ti .tsub{color:#efefef;font-weight:400;font-size:9.5pt;letter-spacing:.3pt;margin-top:2mm}
+.dh .ti .tl{margin-top:3.5mm;font-size:8.6pt;line-height:1.6;text-align:right;color:#cfcfcf}
+.dh .ti .tl b{display:inline-block;min-width:23mm;color:#bdbdbd;font-weight:400;text-align:left;letter-spacing:.3pt}
+
+/* parties */
+.parties{display:flex;gap:10mm;margin-top:6mm}
+.box{flex:1;background:none;border:none;padding:0}
+.box .lbl{font-size:8.6pt;letter-spacing:0;text-transform:none;color:#111;font-weight:700;margin-bottom:2mm}
+.kv{font-size:9pt;line-height:1.6}
+.kv b{display:inline-block;min-width:23mm;font-weight:400;color:#666}
+.reg-big{font-size:14pt;font-weight:800;letter-spacing:1pt}
+
+/* lines */
+table.dl{width:100%;border-collapse:collapse;margin-top:5mm;font-size:9.3pt}
+table.dl th{background:#f2b705;color:#1a1a1a;text-align:left;padding:2.4mm 2mm;font-size:8.4pt;letter-spacing:.2pt;text-transform:none;font-weight:700;border-bottom:none}
+table.dl td{padding:2.2mm 2mm;border-bottom:none;vertical-align:top}
+table.dl tbody tr:nth-child(even) td{background:#f2f2f2}
+table.dl td.n,table.dl th.n{text-align:right;white-space:nowrap}
+table.dl td.c,table.dl th.c{text-align:center;white-space:nowrap}
+table.dl tr.sub td{background:#f7f7f7;font-weight:600}
+
+.tot{margin-left:auto;width:82mm;margin-top:3mm;font-size:9.3pt}
+.tot div{display:flex;justify-content:space-between;padding:1.4mm 0;border-bottom:none}
+.tot .grand{border:none;background:#4a4a4a;color:#fff;margin-top:1mm;padding:2.2mm 3mm;font-weight:700;font-size:11.5pt;border-radius:0}
+.tot .bal{font-size:11.5pt;font-weight:800;border:none;background:#f2b705;color:#1a1a1a;padding:2.2mm 3mm;margin-top:1.2mm;border-radius:0}
+.note{margin-top:4mm;font-size:8.8pt;color:#333}
+.note h4{margin:0 0 1mm;font-size:9pt;text-transform:uppercase;letter-spacing:.5pt}
+.pay{margin-top:4mm;border:none;border-radius:0;padding:0;font-size:8.8pt;display:flex;gap:8mm;flex-wrap:wrap}
+.pay b{display:block;font-size:8.6pt;letter-spacing:0;text-transform:none;color:#111;font-weight:700}
+
+/* terms and signatures at the bottom */
+.terms{margin-top:auto;padding-top:4mm;border-top:.8pt solid #ddd;font-size:8.3pt;color:#444;page-break-inside:avoid}
+.terms h4{margin:0 0 1.5mm;font-size:7.8pt;letter-spacing:1pt;text-transform:uppercase;color:#888}
+.sign{display:flex;gap:8mm;margin-top:auto;padding-top:12mm;page-break-inside:avoid}
+.sign div{flex:1;border-top:.9pt solid #333;padding-top:1.8mm;font-size:8.2pt;color:#555}
+.sign div b{display:block;font-size:8.2pt;color:#222}
+.gate{font-size:20pt;font-weight:800;letter-spacing:10pt;text-align:center;margin:4mm 0 1mm;color:#111}
+.foot{margin:8mm -12mm 0!important;background:none;border-top:.8pt solid #ddd;padding:3mm 12mm;font-size:7.8pt;color:#555;display:flex;justify-content:space-between;gap:6mm}
+.foot .fc{display:flex;flex-direction:column;gap:1mm;flex:1}
+.foot .fi{color:#b07c00;font-size:7.4pt;line-height:1;font-weight:700;letter-spacing:.4pt;text-transform:uppercase}
+.printed{margin-top:2mm;font-size:7.2pt;color:#999;text-align:right}
+.tbl th{background:#f2b705;color:#1a1a1a;text-transform:none;font-weight:700;border-bottom:none}
+.mt-auto{margin-top:auto}
+.sample-tag{font-size:7.6pt;color:#b00}
+.photos{display:flex;flex-wrap:wrap;gap:4mm;margin-top:3mm}
+.photos figure{margin:0;width:47%;border:1px solid #ddd;padding:1.5mm;border-radius:1.5mm;background:#fafafa}
+.photos img{width:100%;height:46mm;object-fit:cover;display:block}
+.photos figcaption{font-size:8pt;color:#444;margin-top:1mm}
+.tbl{width:100%;border-collapse:collapse;font-size:9pt;margin-top:2mm}
+.tbl th{background:#f2b705;text-align:left;padding:1.8mm 2mm;font-size:8pt;text-transform:none;color:#1a1a1a;font-weight:700}
+.tbl td{padding:1.6mm 2mm;border-bottom:.6pt solid #e4e4e4}
+.tbl td.n{text-align:right;white-space:nowrap}
+.block-sec{margin-top:4mm}
+.block-sec h4{margin:0 0 1mm;font-size:9.5pt;text-transform:uppercase;letter-spacing:.5pt;border-bottom:.8pt solid #ddd;padding-bottom:1mm}
+.internal{border:2pt solid #b3261e;color:#b3261e;text-align:center;font-weight:800;letter-spacing:2pt;padding:1.5mm;margin-top:3mm;font-size:9pt}
+
+@media screen and (max-width:900px){
+  .sheet{width:auto;padding-bottom:0;margin:8px}
+  .parties{flex-direction:column}
+  .dh{flex-wrap:wrap;padding:7mm}
+  .dh .ti{text-align:left}
+  .dh .ti .tl{text-align:left}
+  .dh .ti .tl b{min-width:20mm}
+}
+@media print{
+  html,body{background:#fff}
+  .sheet{display:block;margin:0;box-shadow:none;width:auto;min-height:0;overflow:visible;padding:0}
+  .dh{margin:0 0 6mm!important;padding:0 0 5mm}
+  .foot{margin:8mm 0 0!important;padding:3mm 0}
+  .toolbar{display:none}
+  table.dl thead{display:table-header-group}
+  table.dl td{break-inside:avoid;page-break-inside:avoid}
+  .sign,.terms,.tot,.parties,.pay,.block-sec,.note{break-inside:avoid;page-break-inside:avoid}
+  .tot{break-after:avoid;page-break-after:avoid}
+  .terms{break-after:avoid;page-break-after:avoid}
+  .sign{break-before:avoid;page-break-before:avoid}
+}
