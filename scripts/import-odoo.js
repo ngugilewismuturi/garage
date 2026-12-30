@@ -51,7 +51,11 @@ const linesFor = (vatNet, noVatNet, total, what) => {
 
 let made = { quotation: 0, invoice: 0, receipt: 0 }, skipped = 0;
 const qIds = new Map();
+let step = 0;
+const progress = (what) => { step++; if (step % 10 === 0) console.log(`  ${step} of ${data.orders.length + data.invoices.length} done (${what})...`); };
+console.log("Working. From this computer each record takes a few seconds, so this can take 10 to 20 minutes.");
 for (const o of data.orders) {
+  progress("quotations");
   let id = await existing("quotation", o.number);
   if (id) skipped++;
   else {
@@ -67,17 +71,20 @@ for (const o of data.orders) {
 }
 const owedCheck = [];
 for (const v of data.invoices) {
+  progress("invoices");
   let id = await existing("invoice", v.number);
-  if (id) { skipped++; continue; }
   const cid = await customerId(v.customer);
-  id = await L.createDoc("invoice", {
+  const isNew = !id;
+  if (!isNew) skipped++;
+  else id = await L.createDoc("invoice", {
     number: v.number, doc_date: v.date, due_on: v.due_on, customer_id: cid, vehicle_id: await vehicleId(v.reg, cid),
     parent_id: qIds.get(v.order) || null, status: "open", ref: v.order,
     note: `Brought in from Odoo (${v.number}${v.order ? `, order ${v.order}` : ""}, by ${v.salesperson || "—"}).`, vat_on: 1,
   }, linesFor(v.vat_net, v.novat_net, v.odoo_total, "Work and parts"));
-  made.invoice++;
+  if (isNew) made.invoice++;
   const t = await L.totalsOf("invoice", id);
-  const paid = Math.round((t.total - v.still_owed) * 100) / 100;
+  // A run that stopped half way may have left an invoice without its Odoo payment: add only what is missing.
+  const paid = Math.round((t.balance - v.still_owed) * 100) / 100;
   if (paid > 0.004) {
     const rid = await L.createDoc("receipt", {
       doc_date: v.date, customer_id: cid, vehicle_id: t.doc.vehicle_id, invoice_id: id, status: "cash",
