@@ -18,7 +18,8 @@ const Q = await import("../src/dbx.js");
 const L = await import("../src/lib.js");
 const where = process.env.DATABASE_URL ? new URL(process.env.DATABASE_URL).host : "this computer's records";
 console.log(`Records: ${where}`);
-console.log(`From Odoo: ${data.orders.length} quotations and sales orders, ${data.invoices.length} invoices (since ${data.window_from}).`);
+const expenses = data.expenses || [];
+console.log(`From Odoo: ${data.orders.length} quotations and sales orders, ${data.invoices.length} invoices and ${expenses.length} expenses (since ${data.window_from}).`);
 if (!process.argv.includes("--yes")) {
   const yes = prompt("Type yes and press Enter to bring them in:");
   if (String(yes || "").trim().toLowerCase() !== "yes") { console.log("Nothing was changed."); process.exit(0); }
@@ -49,10 +50,10 @@ const linesFor = (vatNet, noVatNet, total, what) => {
   return out;
 };
 
-let made = { quotation: 0, invoice: 0, receipt: 0 }, skipped = 0;
+let made = { quotation: 0, invoice: 0, receipt: 0, expense: 0 }, skipped = 0;
 const qIds = new Map();
 let step = 0;
-const progress = (what) => { step++; if (step % 10 === 0) console.log(`  ${step} of ${data.orders.length + data.invoices.length} done (${what})...`); };
+const progress = (what) => { step++; if (step % 10 === 0) console.log(`  ${step} of ${data.orders.length + data.invoices.length + expenses.length} done (${what})...`); };
 console.log("Working. From this computer each record takes a few seconds, so this can take 10 to 20 minutes.");
 for (const o of data.orders) {
   progress("quotations");
@@ -97,8 +98,18 @@ for (const v of data.invoices) {
   const after = await L.totalsOf("invoice", id);
   owedCheck.push([v.number, v.still_owed, after.balance, v.odoo_total, after.total]);
 }
+// Expenses (Odoo's petty cash and bill journal lines; reversed entries were left out with what they reversed).
+for (const e of expenses) {
+  progress("expenses");
+  if (await Q.get("SELECT id FROM expenses WHERE ref = ?", e.ref)) { skipped++; continue; }
+  await Q.run("INSERT INTO expenses (exp_date, category, description, net, vat, total, method, ref) VALUES (?,?,?,?,?,?,?,?)",
+    e.date, e.category, e.description, e.amount, 0, e.amount, "cash", e.ref);
+  made.expense++;
+}
 const off = owedCheck.filter(([, want, got, ot, nt]) => Math.abs(want - got) > 0.01 || Math.abs(ot - nt) > 0.01);
-console.log(`\nAdded ${made.quotation} quotations, ${made.invoice} invoices and ${made.receipt} payments. ${skipped} were already here and left alone.`);
+console.log(`\nAdded ${made.quotation} quotations, ${made.invoice} invoices, ${made.receipt} payments and ${made.expense} expenses. ${skipped} were already here and left alone.`);
+const expTotal = (await Q.get("SELECT COALESCE(SUM(total),0) v FROM expenses WHERE ref LIKE 'Odoo %'")).v;
+console.log(`Expenses from Odoo now here: KES ${Number(expTotal).toLocaleString("en-KE")} (Odoo: KES ${expenses.reduce((t, e) => t + e.amount, 0).toLocaleString("en-KE")}).`);
 const owed = owedCheck.reduce((s, r) => s + r[2], 0);
 console.log(`Still owed on the invoices added: KES ${owed.toLocaleString("en-KE", { maximumFractionDigits: 2 })}.`);
 if (off.length) { console.log("These differ from Odoo by more than a cent:"); for (const r of off) console.log("  ", r.join("  ")); }
