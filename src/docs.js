@@ -4,7 +4,7 @@
 // and a contact footer with round icons. Styles live in public/documents.css.
 import { allSettings, PHOTOS_ON } from "./db.js";
 import * as Q from "./dbx.js";
-import { getDoc, customer, vehicle, totalsOf, vatRate, fmt, longDate, moneyWords, invoiceStatus, today, monthClosed, r2, JC_KIND_LABEL, jcWho, jcTotals } from "./lib.js";
+import { getDoc, customer, vehicle, totalsOf, vatRate, fmt, longDate, moneyWords, invoiceStatus, today, monthClosed, r2, jcTotals } from "./lib.js";
 import { CHECK_ITEMS, CONDITION_GROUPS, nameMark } from "./views.js";
 import { isBoss } from "./access.js";
 
@@ -533,9 +533,9 @@ async function jobCardDoc(id, user) {
   ])}
   ${sec("Work Done", text(d.note))}
   ${table(
-    [["No.", "y c", "9mm"], ["Category", "y", "28mm"], ["Item", "y"], ["Who", "y", "30mm"], ["Qty", "g c", "12mm"], ["Unit cost", "g n", "22mm"], ["VAT", "g n", "18mm"], ["Total (KES)", "g n", "25mm"]],
-    costs.map((x, i) => [i + 1, `<span class="d">${esc(JC_KIND_LABEL[x.kind] || "Consumable")}</span>`, `<span class="d">${esc(x.description)}${x.supplier_ref ? ` (${esc(x.supplier_ref)})` : ""}</span>`,
-      esc(jcWho(x)), x.qty, fmt(x.unit_cost), x.vat ? fmt(x.vat) : "", fmt(x.qty * x.unit_cost + (x.vat || 0))]),
+    [["No.", "y c", "9mm"], ["Description", "y"], ["Quantity", "g c", "18mm"], ["Amount each", "g n", "26mm"], ["VAT", "g n", "18mm"], ["Total (KES)", "g n", "25mm"]],
+    costs.map((x, i) => [i + 1, `<span class="d">${esc(x.description)}${x.supplier_ref ? ` (${esc(x.supplier_ref)})` : ""}</span>`,
+      x.qty, fmt(x.unit_cost), x.vat ? fmt(x.vat) : "", fmt(x.qty * x.unit_cost + (x.vat || 0))]),
     "No costs recorded yet.",
   )}
   ${summary(
@@ -543,9 +543,6 @@ async function jobCardDoc(id, user) {
       ? `<h3>Hours (old way):</h3>${kv([...hours.map((h) => [h.name, `${h.hours.toFixed(1)} h`]), ["Total", `${totalHours.toFixed(1)} h`]])}`
       : "",
     [
-      { label: "Parts used", value: fmt(t.parts) },
-      { label: "Consumables", value: fmt(t.consumables) },
-      { label: "Labour", value: fmt(t.labour) },
       { box: true, label: "Total Job Cost", value: fmt(t.jobCost) },
       { label: "VAT on receipts", value: fmt(t.vat) },
       { box: true, label: "Total with VAT", value: fmt(t.total) },

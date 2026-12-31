@@ -75,17 +75,13 @@ curl -s -b "$JAR" -o /tmp/p9_part.html "$BASE/parts/$PID"
 grep -q "stock $S1 " /tmp/p9_part.html && ok "part page shows stock $S1" || bad "part page does not show stock $S1"
 
 # 2. The page and the print show job cost 12,200, VAT 480 and total 12,680,
-#    made of parts 4,600, consumables 3,600 and labour 4,000.
 curl -s -b "$JAR" -o /tmp/p9_show.html "$BASE/job-cards/$JCID"
 grep -q "KES 12,200.00" /tmp/p9_show.html && grep -q "VAT 480.00" /tmp/p9_show.html && grep -q "total 12,680.00" /tmp/p9_show.html && ok "job card page shows job cost 12,200, VAT 480 and total 12,680" || bad "job card page totals wrong"
-grep -q "Parts used" /tmp/p9_show.html && grep -q "4,600.00" /tmp/p9_show.html && grep -q "3,600.00" /tmp/p9_show.html && grep -q "4,000.00" /tmp/p9_show.html && ok "job card page shows parts 4,600, consumables 3,600 and labour 4,000" || bad "job card page parts/consumables/labour totals wrong"
-grep -q "$WNAME" /tmp/p9_show.html && grep -q "Kamau" /tmp/p9_show.html && ok "job card page names staff labour and outside labour" || bad "job card page does not name labour"
 grep -q "Labour on this job card is part of its job cost. Salaries, standby pay and commission are counted through payroll." /tmp/p9_show.html && ok "job card page has the new closing note" || bad "job card page closing note missing"
 grep -q "Hours (old way)" /tmp/p9_show.html && bad "new job card shows an old hours table" || ok "new job card shows no hours table"
 curl -s -b "$JAR" -o /tmp/p9_print.html "$BASE/doc/jobcard/$JCID"
 grep -q "12,200.00" /tmp/p9_print.html && grep -q "12,680.00" /tmp/p9_print.html && grep -q "480.00" /tmp/p9_print.html && ok "job card print shows 12,200 job cost, 480 VAT and 12,680 total" || bad "job card print totals wrong"
-grep -q "Parts used" /tmp/p9_print.html && grep -q "4,600.00" /tmp/p9_print.html && grep -q "Consumables" /tmp/p9_print.html && grep -q "3,600.00" /tmp/p9_print.html && grep -q "Labour" /tmp/p9_print.html && grep -q "4,000.00" /tmp/p9_print.html && ok "job card print shows parts 4,600, consumables 3,600 and labour 4,000" || bad "job card print parts/consumables/labour totals wrong"
-grep -q "Category" /tmp/p9_print.html && grep -q "Who" /tmp/p9_print.html && grep -q "Total with VAT" /tmp/p9_print.html && ok "job card print has the new columns and total" || bad "job card print columns missing"
+grep -q "Description" /tmp/p9_print.html && grep -q "Amount each" /tmp/p9_print.html && grep -q "Total with VAT" /tmp/p9_print.html && ok "job card print has the simple columns and total" || bad "job card print columns missing"
 grep -q "Labour on this job card is part of its job cost. Salaries, standby pay and commission are counted through payroll." /tmp/p9_print.html && ok "job card print has the new closing note" || bad "job card print closing note missing"
 grep -q "Hours (old way)" /tmp/p9_print.html && bad "new job card print shows old hours" || ok "new job card print shows no old hours"
 

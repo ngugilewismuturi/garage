@@ -50,15 +50,12 @@ reports and stock, then month-end reports, then payroll. The online copy is read
   example 30 for organisations). An invoice is overdue after its date plus credit days, or after
   the due date typed on it (“14 days” or a date). The dashboard's **Money owed to us** opens
   Debts, and a director, manager and the sales person see **Promises due today**.
-- Job cards have one simple line layout. Each line is a **Category** (**Part from the store**,
-  **Part bought**, **Consumable** or **Labour**), **Item**, **Who** (labour only: a staff member
-  on the payroll, or **Someone outside** with their name typed), **Unit cost**, **Qty**, a **VAT**
-  tick, the line **Total** and **Paid from** (Cash, M-Pesa, Bank, Owed to the supplier, or for
-  staff labour **With the month's pay**). Unit cost is typed before VAT; ticking VAT adds 16% to
-  that line. The total is worked out while typing. A part from the store picks the part, fills its
-  cost price (which can be changed), lowers the stock and writes a stock movement **Used on
-  JC-…**. Editing the job card puts the stock back first, and stock cannot go below zero. The
-  page and the print show parts, consumables, labour, VAT and the job cost with VAT. Labour is
+- Job cards have one simple line layout: **Description**, **Quantity**, **Amount each** (typed before
+  VAT), a **VAT** tick that adds 16% to that line, and **Total**, worked out while typing. A job card
+  does not change the stock: a part taken from the store is marked out on the Parts page. Lines saved
+  before this layout keep their store part, technician and payment when the card is edited, and
+  lines from a payslip or the petty cash book are locked and changed there. New lines name no
+  technician, so they do not reach payslips, and reports count them under Parts. Labour is
   part of the job cost. Old job cards with mechanics' hours show them read-only as **Hours (old
   way)**. The job cards list shows the people on labour lines, with a **Labour by** filter and a
   **Cost kind** filter (Part from the store, Part bought, Consumable, Labour). The engineer's

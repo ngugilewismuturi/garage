@@ -28,50 +28,29 @@ async function jcForm(req, ctx) {
   const d = id ? await L.getDoc(id, "jobcard") : null;
   const invId = Number(ctx.url.searchParams.get("invoice")) || d?.invoice_id || 0;
   const inv = invId ? await L.getDoc(invId, "invoice") : null;
-  const costs = id ? await Q.all("SELECT * FROM jobcard_costs WHERE jobcard_id=? ORDER BY id", id) : [{ kind: "stock" }, { kind: "labour" }];
-  // Labour names the staff on the payroll, or someone outside with their name typed.
-  const staff = await Q.all("SELECT * FROM users WHERE active=1 AND paid=1 ORDER BY name");
-  const staffNames = Object.fromEntries(staff.map((u) => [u.id, `${u.name}${u.job_title ? ` (${u.job_title})` : ""}`]));
+  const costs = id ? await Q.all("SELECT * FROM jobcard_costs WHERE jobcard_id=? ORDER BY id", id) : [{}, {}];
   const partChoices = await partsList();
-  const kindLabels = L.JC_KIND_LABEL;
-  const paidLabels = { cash: "Cash", mpesa: "M-Pesa", bank: "Bank", owed: "Owed to the supplier", payroll: "With the month's pay", petty: "Petty cash" };
-  // A labour line on a payslip is locked here: change the payslip first.
-  const lockedRow = (c) => {
-    const k = L.JC_KINDS.includes(c.kind) ? c.kind : "bought";
-    const vatOn = Number(c.vat_on) ? 1 : 0;
-    const total = L.r2((Number(c.qty) || 0) * (Number(c.unit_cost) || 0) + (Number(c.vat) || 0));
-    return `<tr class="crow locked" style="color:#666">
-    <td>${esc(kindLabels[k] || k)}</td><td>${esc(c.description || "")}</td><td></td><td>${esc(L.jcWho(c))}</td>
-    <td>${esc(c.qty)}</td><td>${L.fmt(c.unit_cost)}</td><td>${vatOn ? "Yes" : ""}</td>
-    <td>${esc(paidLabels[c.paid_from] || c.paid_from || "")}</td><td>${esc(c.supplier_ref || "")}</td>
-    <td style="text-align:right"><b>${L.fmt(total)}</b></td>
-    <td></td></tr><tr class="locked-note"><td colspan="11" class="muted" style="font-size:12.5px;padding:0 4px 8px">On payslip PS-${String(c.wage_id).padStart(4, "0")}; change the payslip first.</td></tr>`;
-  };
+  // Lines from a payslip or the petty cash book are locked here: they are changed where they came from.
+  const lockedNote = (c) => (Number(c.wage_id) ? `On payslip PS-${String(c.wage_id).padStart(4, "0")}; change the payslip first.` : `From petty cash PC-${String(c.petty_id).padStart(4, "0")}; change it in the petty cash book.`);
+  const lockedRow = (c) => `<tr class="crow locked" data-total="${L.r2((Number(c.qty) || 0) * (Number(c.unit_cost) || 0) + (Number(c.vat) || 0))}" style="color:#666">
+    <td>${esc(c.description || "")}<br><small class="muted">${esc(lockedNote(c))}</small></td>
+    <td>${esc(c.qty)}</td><td>${L.fmt(c.unit_cost)}</td><td style="text-align:center">${Number(c.vat_on) ? "Yes" : ""}</td>
+    <td style="text-align:right"><b>${L.fmt((Number(c.qty) || 0) * (Number(c.unit_cost) || 0) + (Number(c.vat) || 0))}</b></td><td></td></tr>`;
+  // The kind, store part, worker, payment and receipt of a line saved before the simpler layout travel
+  // hidden, so editing an old card never loses its stock link or a technician's pay.
   const costRow = async (c) => {
     const k = L.JC_KINDS.includes(c.kind) ? c.kind : "bought";
-    const isLabour = k === "labour";
-    const workerVal = isLabour ? (Number(c.worker_id) ? String(c.worker_id) : "outside") : "";
-    const outside = isLabour && workerVal === "outside";
-    const paidVal = c.paid_from && paidLabels[c.paid_from] ? c.paid_from : (isLabour && !outside ? "payroll" : "cash");
     const vatOn = Number(c.vat_on) ? 1 : 0;
     const qty = c.qty ?? 1, unit = Number(c.unit_cost) || 0;
     const lineTotal = L.r2(qty * unit + (vatOn ? L.r2(qty * unit * await L.vatRate() / 100) : 0));
+    const hidden = { c_kind: k, c_part: c.part_id || "", c_worker: c.worker_id || (k === "labour" ? "outside" : ""), c_worker_name: c.worker_name || "", c_paid_from: c.paid_from || "cash", c_ref: c.supplier_ref || "" };
     return `<tr class="crow">
-    <td style="min-width:140px"><select name="c_kind" onchange="kindChanged(this)" style="min-width:155px">${opt([...L.JC_KINDS], k, kindLabels)}</select></td>
-    <td><input name="c_desc" value="${esc(c.description || "")}" placeholder="Item or work" list="partNames" style="min-width:170px"></td>
-    <td style="min-width:180px"><div class="pbox" style="display:${k === "stock" ? "" : "none"}"><select name="c_part" onchange="partPicked(this)"><option value="">— no part —</option>
-      ${partChoices.map((p) => `<option value="${p.id}" data-cost="${p.cost}" data-name="${esc(p.name)}"${Number(c.part_id) === p.id ? " selected" : ""}>${esc(p.name)} · KES ${L.fmt(p.cost)}</option>`).join("")}</select></div></td>
-    <td style="min-width:190px"><div class="wbox" style="display:${isLabour ? "" : "none"}">
-      <select name="c_worker" onchange="kindChanged(this)">${staff.map((u) => `<option value="${u.id}"${workerVal === String(u.id) ? " selected" : ""}>${esc(staffNames[u.id])}</option>`).join("")}<option value="outside"${outside ? " selected" : ""}>Someone outside</option></select>
-      <input name="c_worker_name" value="${esc(c.worker_name || "")}" placeholder="Name of the outside person" style="margin-top:4px;display:${outside ? "" : "none"}"></div>
-    </td>
-    <td style="width:70px"><input name="c_qty" type="number" step="0.01" value="${qty}" oninput="calcRow(this.closest('tr'))"></td>
-    <td style="width:110px"><input name="c_cost" type="number" step="0.01" value="${c.unit_cost ?? ""}" oninput="calcRow(this.closest('tr'))" style="min-width:90px"></td>
-    <td style="width:60px;text-align:center"><input type="hidden" name="c_vat_on" value="${vatOn}"><input type="checkbox" class="vtick" onchange="this.previousElementSibling.value=this.checked?'1':'0';calcRow(this.closest('tr'))"${vatOn ? " checked" : ""}></td>
-    <td style="width:150px"><select name="c_paid_from">${["cash", "mpesa", "bank", "owed", "payroll"].map((v) => `<option value="${v}"${paidVal === v ? " selected" : ""}${v === "payroll" && !(isLabour && !outside) ? " disabled" : ""}>${paidLabels[v]}</option>`).join("")}</select></td>
-    <td><input name="c_ref" value="${esc(c.supplier_ref || "")}" placeholder="Receipt no." style="min-width:90px"></td>
-    <td style="width:100px;text-align:right"><b class="c_total">${L.fmt(lineTotal)}</b></td>
-    <td><button type="button" class="del" onclick="this.closest('tr').remove();recalcAll()">×</button></td></tr>`;
+    <td>${Object.entries(hidden).map(([n, v]) => `<input type="hidden" name="${n}" value="${esc(v)}">`).join("")}<input name="c_desc" value="${esc(c.description || "")}" placeholder="Item or work done" list="partNames" style="min-width:200px">${k === "stock" && c.part_id ? `<small class="muted">Taken from the store: changing the quantity changes the stock.</small>` : ""}</td>
+    <td style="width:90px"><input name="c_qty" type="number" step="0.01" value="${qty}" oninput="calcRow(this.closest('tr'))"></td>
+    <td style="width:140px"><input name="c_cost" type="number" step="0.01" value="${c.unit_cost ?? ""}" oninput="calcRow(this.closest('tr'))" style="min-width:90px"></td>
+    <td style="width:60px;text-align:center"><input type="hidden" name="c_vat_on" value="${vatOn}"><input type="checkbox" class="vtick" aria-label="VAT" onchange="this.previousElementSibling.value=this.checked?'1':'0';calcRow(this.closest('tr'))"${vatOn ? " checked" : ""}></td>
+    <td style="width:120px;text-align:right"><b class="c_total">${L.fmt(lineTotal)}</b></td>
+    <td style="width:36px"><button type="button" class="del" aria-label="Remove line" onclick="this.closest('tr').remove();recalcAll()">×</button></td></tr>`;
   };
 
   const invOpts = [];
@@ -81,7 +60,7 @@ async function jcForm(req, ctx) {
   }
   const intakeId = d?.intake_id || inv?.intake_id || Number(ctx.url.searchParams.get("intake")) || 0;
   let costHtml = "";
-  for (const c of costs) costHtml += Number(c.wage_id) ? lockedRow(c) : await costRow(c);
+  for (const c of costs) costHtml += Number(c.wage_id) || Number(c.petty_id) ? lockedRow(c) : await costRow(c);
   const main = `<form method="post" action="${d ? `/job-cards/${d.id}/edit` : "/job-cards"}">
     <input type="hidden" name="intake_id" value="${intakeId || ""}">
     <div class="card"><h2>Job</h2>
@@ -95,13 +74,13 @@ async function jcForm(req, ctx) {
       ${area("note", "Work done", d?.note)}
     </div>
     <div class="card"><h2>Costs for this job</h2>
-      <p class="muted">Parts from the store reduce the stock. Parts bought for the job, consumables and labour are job costs with no stock. Labour names the person who did the work.</p>
-      <datalist id="partNames">${partChoices.map((p) => `<option value="${esc(p.name)}">${esc(p.name)} · KES ${L.fmt(p.price)}</option>`).join("")}</datalist>
-      <div class="table-wrap"><table class="lines" id="costTable"><thead><tr><th>Category</th><th>Item</th><th>From the store</th><th>Who</th><th>Qty</th><th>Unit cost</th><th>VAT</th><th>Paid from</th><th>Receipt</th><th>Total</th><th></th></tr></thead>
+      <p class="muted">Write each part, material or work done on its own line. This does not change the stock: a part taken from the store is marked out on the Parts page.</p>
+      <datalist id="partNames">${partChoices.map((p) => `<option value="${esc(p.name)}"></option>`).join("")}</datalist>
+      <div class="table-wrap"><table class="lines" id="costTable"><thead><tr><th>Description</th><th>Quantity</th><th>Amount each</th><th style="text-align:center">VAT</th><th style="text-align:right">Total</th><th></th></tr></thead>
         <tbody>${costHtml}</tbody></table></div>
-      <template id="costTpl">${await costRow({ kind: "bought" })}</template>
+      <template id="costTpl">${await costRow({})}</template>
       <div class="actions" style="margin-top:8px"><button type="button" class="btn ghost sm" onclick="addCost()">+ Add line</button><span class="muted" style="margin-left:12px">Total for these lines: <b id="allTotal">0.00</b></span></div>
-      <p class="muted" style="margin-top:8px">Unit cost is typed before VAT. Ticking VAT adds ${await L.vatRate()}% to that line. Paid from petty cash? Enter it in the petty cash book, and it comes here by itself.</p>
+      <p class="muted" style="margin-top:8px">The amount is typed before VAT. Ticking VAT adds ${await L.vatRate()}% to that line. Paid from petty cash? Enter it in the petty cash book, and it comes here by itself.</p>
     </div>
     ${await (async () => {
       const vid = d?.vehicle_id || inv?.vehicle_id || null;
@@ -126,27 +105,8 @@ async function jcForm(req, ctx) {
     const cell = tr.querySelector('.c_total'); if(cell) cell.textContent = money(t);
     recalcAll();
   }
-  function recalcAll(){ let s=0; document.querySelectorAll('#costTable tbody tr').forEach(tr=>{ const q=Number(tr.querySelector('[name=c_qty]')?.value)||0; const u=Number(tr.querySelector('[name=c_cost]')?.value)||0; const tick=tr.querySelector('.vtick'); const b=q*u; s += b + (tick&&tick.checked ? b*VAT_RATE/100 : 0); }); const box=document.getElementById('allTotal'); if(box) box.textContent=money(s); }
-  function addCost(){const t=document.getElementById('costTpl');const tr=t.content.firstElementChild.cloneNode(true);document.querySelector('#costTable tbody').appendChild(tr); kindChanged(tr.querySelector('[name=c_kind]')); }
-  function partPicked(sel){ if(!sel.value) return; const tr=sel.closest('tr'); const o=sel.selectedOptions[0]; const desc=tr.querySelector('[name=c_desc]'); const cost=tr.querySelector('[name=c_cost]'); const kind=tr.querySelector('[name=c_kind]'); if(desc) desc.value=o.dataset.name||''; if(kind) kind.value='stock'; if(cost) cost.value=o.dataset.cost||''; calcRow(tr); }
-  function kindChanged(el){ if(!el) return; const tr=el.closest('tr'); if(!tr) return;
-    const kind=tr.querySelector('[name=c_kind]').value;
-    const pcell=tr.querySelector('.pbox'), wcell=tr.querySelector('.wbox');
-    if(pcell) pcell.style.display = kind==='stock' ? '' : 'none';
-    if(wcell) wcell.style.display = kind==='labour' ? '' : 'none';
-    const worker=tr.querySelector('[name=c_worker]'); const wname=tr.querySelector('[name=c_worker_name]'); const paid=tr.querySelector('[name=c_paid_from]');
-    const outside = !worker || worker.value==='outside';
-    if(wname) wname.style.display = (kind==='labour' && outside) ? '' : 'none';
-    if(paid){
-      const payOpt=paid.querySelector('option[value=payroll]');
-      const staffLabour = kind==='labour' && !outside;
-      if(payOpt){ payOpt.disabled = !staffLabour; }
-      if(staffLabour && (paid.value==='' || paid.value==='cash')) paid.value='payroll';
-      if(!staffLabour && paid.value==='payroll') paid.value='mpesa';
-    }
-    calcRow(tr);
-  }
-  document.querySelectorAll('#costTable tbody tr').forEach(tr=>{ const paid=tr.querySelector('[name=c_paid_from]'); const payOpt=paid?.querySelector('option[value=payroll]'); const kind=tr.querySelector('[name=c_kind]')?.value; const worker=tr.querySelector('[name=c_worker]'); if(payOpt) payOpt.disabled = !(kind==='labour' && worker && worker.value!=='outside'); });
+  function recalcAll(){ let s=0; document.querySelectorAll('#costTable tbody tr').forEach(tr=>{ if(tr.dataset.total){ s+=Number(tr.dataset.total)||0; return; } const q=Number(tr.querySelector('[name=c_qty]')?.value)||0; const u=Number(tr.querySelector('[name=c_cost]')?.value)||0; const tick=tr.querySelector('.vtick'); const b=q*u; s += b + (tick&&tick.checked ? b*VAT_RATE/100 : 0); }); const box=document.getElementById('allTotal'); if(box) box.textContent=money(s); }
+  function addCost(){const t=document.getElementById('costTpl');const tr=t.content.firstElementChild.cloneNode(true);document.querySelector('#costTable tbody').appendChild(tr); tr.querySelector('[name=c_desc]').focus(); }
   recalcAll();
   </script>`;
   return html(await layout(ctx.user, d ? `Edit ${d.number}` : "New job card", main));
@@ -262,9 +222,8 @@ async function jcShow(req, ctx) {
   const t = L.jcTotals(costs);
   const inv = await L.getDoc(d.invoice_id, "invoice");
   const invT = inv ? await L.totalsOf("invoice", inv.id) : null;
-  const lines = costs.map((c) => [L.JC_KIND_LABEL[c.kind] || "Consumable", c.description + (c.supplier_ref ? ` (${c.supplier_ref})` : "") + (Number(c.wage_id) ? ` · On payslip PS-${String(c.wage_id).padStart(4, "0")}; change the payslip first.` : "") + (c.petty_id ? ` · From petty cash PC-${String(c.petty_id).padStart(4, "0")}; change it in the petty cash book.` : ""), L.jcWho(c) || "—", String(c.qty), L.fmt(c.unit_cost), L.fmt(c.vat || 0), L.fmt(c.qty * c.unit_cost + (c.vat || 0))]);
+  const lines = costs.map((c) => [c.description + (c.supplier_ref ? ` (${c.supplier_ref})` : "") + (Number(c.wage_id) ? ` · On payslip PS-${String(c.wage_id).padStart(4, "0")}; change the payslip first.` : "") + (c.petty_id ? ` · From petty cash PC-${String(c.petty_id).padStart(4, "0")}; change it in the petty cash book.` : ""), String(c.qty), L.fmt(c.unit_cost), L.fmt(c.vat || 0), L.fmt(c.qty * c.unit_cost + (c.vat || 0))]);
   const totals = table(["", "KES"], [
-    ["Parts used", L.fmt(t.parts)], ["Consumables", L.fmt(t.consumables)], ["Labour", L.fmt(t.labour)],
     ["Job cost", L.fmt(t.jobCost)], ["VAT on receipts", L.fmt(t.vat)], ["Total, job cost with VAT", L.fmt(t.total)]]);
   const main = `<div class="grid g2">
     <div class="card"><h2>${esc(d.number)}</h2>
@@ -275,7 +234,7 @@ async function jcShow(req, ctx) {
       ${inv ? `<a class="btn ghost" href="/invoices/${inv.id}">Invoice</a><a class="btn ghost" href="/release-notes/new?invoice=${inv.id}">Release note</a>` : ""}</div>
       <p class="muted">Labour on this job card is part of its job cost. Salaries, standby pay and commission are counted through payroll.</p>
     </div>
-    <div class="card"><h2>Costs</h2>${table(["Category", "Item", "Who", "Qty", "Unit cost", "VAT", "Total"], lines)}
+    <div class="card"><h2>Costs</h2>${table(["Description", "Quantity", "Amount each", "VAT", "Total"], lines)}
       ${totals}
       ${hours.length ? `<h3>Hours (old way)</h3>${table(["Person", "Hours"], hours.map((h) => [h.name, String(h.hours)]))}` : ""}
     </div>
