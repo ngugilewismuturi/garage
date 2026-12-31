@@ -210,7 +210,7 @@ if (!isPostgres && (await setting("jobcard_lines_v2")) !== "1") {
 // standby, commission and labour paid through the payslip. Old payslips keep v2 = 0.
 if (!hasCol("users", "monthly_salary")) db.exec("ALTER TABLE users ADD COLUMN monthly_salary REAL NOT NULL DEFAULT 0;");
 if (!hasCol("attendance", "standby")) db.exec("ALTER TABLE attendance ADD COLUMN standby INTEGER NOT NULL DEFAULT 0;");
-for (const col of ["salary", "labour", "labour_paid", "profit_base"]) {
+for (const col of ["salary", "labour", "labour_paid", "profit_base", "labour_typed"]) {
   if (!hasCol("wages", col)) db.exec(`ALTER TABLE wages ADD COLUMN ${col} REAL NOT NULL DEFAULT 0;`);
 }
 if (!hasCol("wages", "v2")) db.exec("ALTER TABLE wages ADD COLUMN v2 INTEGER NOT NULL DEFAULT 0;");

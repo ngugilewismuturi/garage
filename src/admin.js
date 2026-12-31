@@ -87,11 +87,12 @@ async function payrollPage(req, ctx) {
         ${field("days", "Standby days (blank = from attendance)", "", 'type="number" step="0.5" min="0"')}
         ${field("daily_rate", "Standby pay per day, KES", "", 'type="number" step="0.01"')}
         ${field("commission", "Commission, KES (blank = from the garage's profit)", "", 'type="number" step="0.01"')}
-        <div class="f"><label>Salary + standby + commission, KES</label><div style="padding:9px 0;font-weight:800;font-size:20px" id="pay_total">0.00</div></div></div>
+        ${field("labour_typed", "Labour, KES", "", 'type="number" step="0.01" min="0"')}
+        <div class="f"><label>Total, KES</label><div style="padding:9px 0;font-weight:800;font-size:20px" id="pay_total">0.00</div></div></div>
       ${field("note", "Note on the payslip (optional)", "")}
       <div class="actions"><button class="btn gold">Save payslip</button></div>
     </form>
-    <p class="muted" style="margin-top:10px">Leave a box blank to use the amount worked out from the person's pay and the records. Commission is a share of the garage's profit for a full calendar month, before commission. Labour with the month's pay comes from the job cards and is added when the payslip is saved. Each saved payslip can be changed or printed on its own.</p>
+    <p class="muted" style="margin-top:10px">Leave a box blank to use the amount worked out from the person's pay and the records. Commission is a share of the garage's profit for a full calendar month, before commission. Labour is what this person earned on jobs in the period. Write the same labour as a line on each job card too: the job card counts it as a cost, and the payslip only pays it out, so it is counted once. Labour named to a person on older job cards is added by itself, so leave it out of the box. Each saved payslip can be changed or printed on its own.</p>
   </div>
   <div class="panel"><div class="ph"><h2>Standby days, ${esc(month)}</h2><div class="spacer"></div><small>One row for each day a person came in but had no work.</small></div>
     <form method="post" action="/payroll/day">
@@ -126,12 +127,13 @@ async function payrollPage(req, ctx) {
   const daysBox = document.getElementById('f_days');
   const rateBox = document.getElementById('f_daily_rate');
   const commBox = document.getElementById('f_commission');
+  const labBox = document.getElementById('f_labour_typed');
   const totalBox = document.getElementById('pay_total');
   if (userSel && daysBox && rateBox && commBox && totalBox) {
     function payFill(){ const r = RATES[userSel.value] || { salary: 0, rate: 0, pct: 0 }; if (salBox) salBox.placeholder = r.salary ? ('blank = ' + r.salary) : ''; if (rateBox.value === '' || rateBox.dataset.auto === '1') { rateBox.value = r.rate; rateBox.dataset.auto = '1'; } payCalc(); }
-    function payCalc(){ const r = RATES[userSel.value] || { salary: 0, rate: 0, pct: 0 }; const s = salBox && salBox.value !== '' ? Number(salBox.value) || 0 : r.salary; const d = Number(daysBox.value) || 0; const rt = Number(rateBox.value) || 0; const c = Number(commBox.value) || 0; totalBox.textContent = (s + d * rt + c).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function payCalc(){ const r = RATES[userSel.value] || { salary: 0, rate: 0, pct: 0 }; const s = salBox && salBox.value !== '' ? Number(salBox.value) || 0 : r.salary; const d = Number(daysBox.value) || 0; const rt = Number(rateBox.value) || 0; const c = Number(commBox.value) || 0; totalBox.textContent = (s + d * rt + c + (Number(labBox && labBox.value) || 0)).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     userSel.addEventListener('change', payFill);
-    [salBox, daysBox, rateBox, commBox].forEach((el) => el && el.addEventListener('input', payCalc));
+    [salBox, daysBox, rateBox, commBox, labBox].forEach((el) => el && el.addEventListener('input', payCalc));
     payFill();
   }
   </script>`;
@@ -174,20 +176,22 @@ async function runPayroll(ctx) {
     const monthP = L.isWholeMonth(from, to);
     const profitBase = monthP ? await L.garageProfit(from.slice(0, 7)) : 0;
     const commission = S(f, "commission") === "" ? (monthP ? L.commissionOn(user.commission_pct, profitBase) : 0) : N(f, "commission");
-    const exists = await Q.get("SELECT id FROM wages WHERE user_id=? AND period_start=? AND period_end=?", user.id, from, to);
+    const exists = await Q.get("SELECT id, labour_typed FROM wages WHERE user_id=? AND period_start=? AND period_end=?", user.id, from, to);
     const wageId = exists ? exists.id : 0;
     // Labour to pay: this person's lines with With the month's pay that no payslip has taken yet.
     const lines = await L.labourToPay(user.id, to, wageId || null);
-    const labour = L.r2(lines.reduce((a, c) => a + L.jcLineCost(c), 0));
+    // Labour typed on the payslip is added to those lines. A blank box keeps what this payslip already had.
+    const typed = S(f, "labour_typed") === "" ? Number(exists?.labour_typed) || 0 : N(f, "labour_typed");
+    const labour = L.r2(typed + lines.reduce((a, c) => a + L.jcLineCost(c), 0));
     const already = await L.labourAlreadyPaid(user.id, from, to, wageId || null);
     const labourPaid = L.r2(already.reduce((a, c) => a + L.jcLineCost(c), 0));
     const total = L.r2(salary + standby + commission + labour);
     let id;
     if (exists) {
       id = exists.id;
-      await Q.run("UPDATE wages SET days=?, daily_rate=?, wages=?, commission=?, salary=?, labour=?, labour_paid=?, profit_base=?, total=?, note=?, v2=1 WHERE id=?", days, rate, standby, commission, salary, labour, labourPaid, profitBase, total, S(f, "note"), id);
+      await Q.run("UPDATE wages SET days=?, daily_rate=?, wages=?, commission=?, salary=?, labour=?, labour_typed=?, labour_paid=?, profit_base=?, total=?, note=?, v2=1 WHERE id=?", days, rate, standby, commission, salary, labour, typed, labourPaid, profitBase, total, S(f, "note"), id);
     } else {
-      id = Number((await Q.run("INSERT INTO wages (user_id, period_start, period_end, days, daily_rate, wages, commission, salary, labour, labour_paid, profit_base, total, note, v2) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1)", user.id, from, to, days, rate, standby, commission, salary, labour, labourPaid, profitBase, total, S(f, "note"))).id);
+      id = Number((await Q.run("INSERT INTO wages (user_id, period_start, period_end, days, daily_rate, wages, commission, salary, labour, labour_typed, labour_paid, profit_base, total, note, v2) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)", user.id, from, to, days, rate, standby, commission, salary, labour, typed, labourPaid, profitBase, total, S(f, "note"))).id);
     }
     for (const c of lines) if (!c.wage_id) await Q.run("UPDATE jobcard_costs SET wage_id=? WHERE id=?", id, c.id);
     await L.log(ctx.user, "wages", id, exists ? "edit" : "create", null, { user: user.name, from, to, total });
@@ -237,7 +241,7 @@ async function payslipEdit(req, ctx) {
   const monthName = new Date(`${w.period_end.slice(0, 7)}-01T00:00:00`).toLocaleDateString("en-GB", { month: "long" });
   const baseNote = monthP && Number(w.profit_base) && Number(w.commission_pct)
     ? `${w.commission_pct}% of KES ${L.fmt0(w.profit_base)}, the garage's profit for ${monthName} before commission.` : "";
-  const total = L.r2((Number(w.salary) || 0) + (Number(w.wages) || 0) + (Number(w.commission) || 0) + (isNew ? labour : 0));
+  const total = L.r2((Number(w.salary) || 0) + (Number(w.wages) || 0) + (Number(w.commission) || 0) + (isNew ? labour + (Number(w.labour_typed) || 0) : 0));
   const lineRows = (ls) => ls.length ? table(["Job card", "Day", "Item", "Qty", "Unit cost", "Amount"], ls.map((c) => [c.jc_number, L.shortDate(c.doc_date), c.description, String(c.qty), L.fmt(c.unit_cost), L.fmt(L.jcLineCost(c))])) : `<p class="muted">None.</p>`;
   const main = `<div class="panel"><div class="ph"><h2>PS-${String(w.id).padStart(4, "0")} · ${esc(w.name)}</h2><div class="spacer"></div><a href="/payroll/payslip/${w.id}">Print</a></div>
     ${isNew ? "" : `<div class="warn">This payslip was saved before technician pay. Its figures stay as saved until you change them.</div>`}
@@ -245,14 +249,14 @@ async function payslipEdit(req, ctx) {
       <div class="row">${field("from", "From", w.period_start, 'type="date" required')}${field("to", "To", w.period_end, 'type="date" required')}
         ${field("salary", "Salary", w.salary, 'type="number" step="0.01"')}${field("days", "Standby days", w.days, 'type="number" step="0.5" min="0"')}
         ${field("daily_rate", "Standby pay per day", w.daily_rate, 'type="number" step="0.01"')}</div>
-      <div class="row">${field("commission", "Commission", w.commission, 'type="number" step="0.01"')}${field("paid_on", "Paid on", w.paid_on, 'type="date"')}</div>
+      <div class="row">${field("commission", "Commission", w.commission, 'type="number" step="0.01"')}${field("labour_typed", "Labour", w.labour_typed, 'type="number" step="0.01" min="0"')}${field("paid_on", "Paid on", w.paid_on, 'type="date"')}</div>
       ${baseNote ? `<p class="muted">Commission: ${esc(baseNote)}</p>` : ""}
       ${field("note", "Note on the payslip", w.note || "")}
       <div class="actions"><button class="btn gold">Save payslip</button><a class="btn ghost" href="/payroll?month=${w.period_end.slice(0, 7)}">Cancel</a>
         <a class="btn ghost" href="/payroll/payslip/${w.id}">Print</a></div>
     </form>
     <form method="post" action="/payroll/payslip/${w.id}/delete" onsubmit="return confirm('Delete this payslip? Its labour goes back to the job cards.')"><button class="btn ghost sm">Delete this payslip</button></form>
-    <p class="muted">Total to pay = salary + standby + commission + labour: <b>KES ${L.fmt(total)}</b>. Labour lines on this payslip: KES ${L.fmt(labour)}. Saving changes the period, salary, standby and commission; the labour lines follow the period.</p>
+    <p class="muted">Total to pay = salary + standby + commission + labour: <b>KES ${L.fmt(total)}</b>. Labour from older job cards on this payslip: KES ${L.fmt(labour)}. Saving changes the period, salary, standby and commission; the labour lines follow the period.</p>
   </div>
   <div class="panel"><div class="ph"><h2>Labour to pay, with the month's pay</h2><div class="spacer"></div><small>Job cards dated on or before ${esc(L.shortDate(w.period_end))}, not on a payslip yet</small></div>
     ${lineRows(lines)}
@@ -284,12 +288,13 @@ async function savePayslip(ctx) {
     // Lines that left this payslip go back to the job cards; lines in the period come onto it.
     await Q.run("UPDATE jobcard_costs SET wage_id=NULL WHERE wage_id=?", id);
     const lines = await L.labourToPay(w.user_id, to, id);
-    const labour = L.r2(lines.reduce((a, c) => a + L.jcLineCost(c), 0));
+    const typed = N(f, "labour_typed");
+    const labour = L.r2(typed + lines.reduce((a, c) => a + L.jcLineCost(c), 0));
     const already = await L.labourAlreadyPaid(w.user_id, from, to, id);
     const labourPaid = L.r2(already.reduce((a, c) => a + L.jcLineCost(c), 0));
     for (const c of lines) await Q.run("UPDATE jobcard_costs SET wage_id=? WHERE id=?", id, c.id);
     const total = L.r2(salary + standby + commission + labour);
-    await Q.run("UPDATE wages SET period_start=?, period_end=?, days=?, daily_rate=?, wages=?, commission=?, salary=?, labour=?, labour_paid=?, profit_base=?, total=?, paid_on=?, note=?, v2=1 WHERE id=?", from, to, days, rate, standby, commission, salary, labour, labourPaid, profitBase, total, S(f, "paid_on"), S(f, "note"), id);
+    await Q.run("UPDATE wages SET period_start=?, period_end=?, days=?, daily_rate=?, wages=?, commission=?, salary=?, labour=?, labour_typed=?, labour_paid=?, profit_base=?, total=?, paid_on=?, note=?, v2=1 WHERE id=?", from, to, days, rate, standby, commission, salary, labour, typed, labourPaid, profitBase, total, S(f, "paid_on"), S(f, "note"), id);
     await L.log(ctx.user, "wages", id, "edit", { total: w.total }, { total });
     return go(`/payroll?month=${to.slice(0, 7)}`, "Payslip saved.");
   })();
@@ -797,7 +802,8 @@ async function techPayRows(sp) {
       WHERE j.kind='jobcard' AND c.kind='labour' AND c.worker_id=? AND j.doc_date BETWEEN ? AND ? ORDER BY j.doc_date, j.id, c.id`, u.id, from, to);
     const slips = await Q.all("SELECT * FROM wages WHERE user_id=? AND period_end BETWEEN ? AND ? ORDER BY period_end, id", u.id, from, to);
     const atOnce = L.r2(labour.filter((c) => c.paid_from !== "payroll").reduce((a, c) => a + L.jcLineCost(c), 0));
-    const withPay = L.r2(labour.filter((c) => c.paid_from === "payroll").reduce((a, c) => a + L.jcLineCost(c), 0));
+    const withPay = L.r2(labour.filter((c) => c.paid_from === "payroll").reduce((a, c) => a + L.jcLineCost(c), 0)
+      + slips.reduce((a, w) => a + (Number(w.labour_typed) || 0), 0));
     const salary = L.r2(slips.reduce((a, w) => a + (Number(w.salary) || 0), 0));
     const standby = L.r2(slips.reduce((a, w) => a + (Number(w.wages) || 0), 0));
     const commission = L.r2(slips.reduce((a, w) => a + (Number(w.commission) || 0), 0));
@@ -813,6 +819,7 @@ async function techPayRows(sp) {
       const ps = `PS-${String(w.id).padStart(4, "0")}`;
       if (Number(w.salary)) rows.push({ date: w.period_end, what: "Salary", doc: ps, how: "Salary", amount: Number(w.salary) });
       if (Number(w.wages)) rows.push({ date: w.period_end, what: `Standby pay, ${w.days} day(s)`, doc: ps, how: "Standby", amount: Number(w.wages) });
+      if (Number(w.labour_typed)) rows.push({ date: w.period_end, what: "Labour", doc: ps, how: "With the month's pay", amount: Number(w.labour_typed) });
       if (Number(w.commission)) rows.push({ date: w.period_end, what: `Commission${Number(w.profit_base) ? ` on profit of KES ${L.fmt0(w.profit_base)}` : ""}`, doc: ps, how: "Commission", amount: Number(w.commission) });
     }
     rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.doc).localeCompare(String(b.doc)) || String(a.what).localeCompare(String(b.what)));
@@ -843,7 +850,7 @@ async function techPayReport(req, ctx) {
       <a class="btn ghost" href="/reports/tech-pay.csv?${esc(qs)}">Export CSV</a>
     </form>
     <div class="actions no-print" style="margin-bottom:8px">${picks.map(([l, a, b]) => `<a class="btn ghost sm" href="/reports/tech-pay?${esc(new URLSearchParams({ from: a, to: b, ...(person ? { person: String(person) } : {}) }).toString())}">${l}</a>`).join(" ")}</div>
-    <p class="muted">Labour comes from the job cards only (paid at once, or with the month's pay). Payslips add salary, standby and commission only. Each shilling is counted once.</p>
+    <p class="muted">Labour is what was typed on payslips, plus labour named to a person on older job cards. Payslips also add salary, standby and commission.</p>
     ${summaryTable}
     <h3 style="margin-top:16px">Every amount</h3>
     ${detail}

@@ -33,8 +33,8 @@ async function jcForm(req, ctx) {
   // Lines from a payslip or the petty cash book are locked here: they are changed where they came from.
   const lockedNote = (c) => (Number(c.wage_id) ? `On payslip PS-${String(c.wage_id).padStart(4, "0")}; change the payslip first.` : `From petty cash PC-${String(c.petty_id).padStart(4, "0")}; change it in the petty cash book.`);
   const lockedRow = (c) => `<tr class="crow locked" data-total="${L.r2((Number(c.qty) || 0) * (Number(c.unit_cost) || 0) + (Number(c.vat) || 0))}" style="color:#666">
-    <td>${esc(c.description || "")}<br><small class="muted">${esc(lockedNote(c))}</small></td>
-    <td>${esc(c.qty)}</td><td>${L.fmt(c.unit_cost)}</td><td style="text-align:center">${Number(c.vat_on) ? "Yes" : ""}</td>
+    <td>${esc(c.description || "")}<br><small class="muted">${esc(lockedNote(c))}${Number(c.vat) ? ` Includes VAT ${L.fmt(c.vat)}.` : ""}</small></td>
+    <td>${esc(c.qty)}</td><td>${L.fmt(c.unit_cost)}</td>
     <td style="text-align:right"><b>${L.fmt((Number(c.qty) || 0) * (Number(c.unit_cost) || 0) + (Number(c.vat) || 0))}</b></td><td></td></tr>`;
   // The kind, store part, worker, payment and receipt of a line saved before the simpler layout travel
   // hidden, so editing an old card never loses its stock link or a technician's pay.
@@ -43,12 +43,11 @@ async function jcForm(req, ctx) {
     const vatOn = Number(c.vat_on) ? 1 : 0;
     const qty = c.qty ?? 1, unit = Number(c.unit_cost) || 0;
     const lineTotal = L.r2(qty * unit + (vatOn ? L.r2(qty * unit * await L.vatRate() / 100) : 0));
-    const hidden = { c_kind: k, c_part: c.part_id || "", c_worker: c.worker_id || (k === "labour" ? "outside" : ""), c_worker_name: c.worker_name || "", c_paid_from: c.paid_from || "cash", c_ref: c.supplier_ref || "" };
+    const hidden = { c_vat_on: vatOn, c_kind: k, c_part: c.part_id || "", c_worker: c.worker_id || (k === "labour" ? "outside" : ""), c_worker_name: c.worker_name || "", c_paid_from: c.paid_from || "cash", c_ref: c.supplier_ref || "" };
     return `<tr class="crow">
-    <td>${Object.entries(hidden).map(([n, v]) => `<input type="hidden" name="${n}" value="${esc(v)}">`).join("")}<input name="c_desc" value="${esc(c.description || "")}" placeholder="Item or work done" list="partNames" style="min-width:200px">${k === "stock" && c.part_id ? `<small class="muted">Taken from the store: changing the quantity changes the stock.</small>` : ""}</td>
+    <td>${Object.entries(hidden).map(([n, v]) => `<input type="hidden" name="${n}" value="${esc(v)}">`).join("")}<input name="c_desc" value="${esc(c.description || "")}" placeholder="Item or work done" list="partNames" style="min-width:200px">${k === "stock" && c.part_id ? `<small class="muted">Taken from the store: changing the quantity changes the stock.</small>` : ""}${vatOn ? `<small class="muted">The total adds the VAT saved on this older line.</small>` : ""}</td>
     <td style="width:90px"><input name="c_qty" type="number" step="0.01" value="${qty}" oninput="calcRow(this.closest('tr'))"></td>
     <td style="width:140px"><input name="c_cost" type="number" step="0.01" value="${c.unit_cost ?? ""}" oninput="calcRow(this.closest('tr'))" style="min-width:90px"></td>
-    <td style="width:60px;text-align:center"><input type="hidden" name="c_vat_on" value="${vatOn}"><input type="checkbox" class="vtick" aria-label="VAT" onchange="this.previousElementSibling.value=this.checked?'1':'0';calcRow(this.closest('tr'))"${vatOn ? " checked" : ""}></td>
     <td style="width:120px;text-align:right"><b class="c_total">${L.fmt(lineTotal)}</b></td>
     <td style="width:36px"><button type="button" class="del" aria-label="Remove line" onclick="this.closest('tr').remove();recalcAll()">×</button></td></tr>`;
   };
@@ -76,11 +75,11 @@ async function jcForm(req, ctx) {
     <div class="card"><h2>Costs for this job</h2>
       <p class="muted">Write each part, material or work done on its own line. This does not change the stock: a part taken from the store is marked out on the Parts page.</p>
       <datalist id="partNames">${partChoices.map((p) => `<option value="${esc(p.name)}"></option>`).join("")}</datalist>
-      <div class="table-wrap"><table class="lines" id="costTable"><thead><tr><th>Description</th><th>Quantity</th><th>Amount each</th><th style="text-align:center">VAT</th><th style="text-align:right">Total</th><th></th></tr></thead>
+      <div class="table-wrap"><table class="lines" id="costTable"><thead><tr><th>Description</th><th>Quantity</th><th>Amount each</th><th style="text-align:right">Total</th><th></th></tr></thead>
         <tbody>${costHtml}</tbody></table></div>
       <template id="costTpl">${await costRow({})}</template>
       <div class="actions" style="margin-top:8px"><button type="button" class="btn ghost sm" onclick="addCost()">+ Add line</button><span class="muted" style="margin-left:12px">Total for these lines: <b id="allTotal">0.00</b></span></div>
-      <p class="muted" style="margin-top:8px">The amount is typed before VAT. Ticking VAT adds ${await L.vatRate()}% to that line. Paid from petty cash? Enter it in the petty cash book, and it comes here by itself.</p>
+      <p class="muted" style="margin-top:8px">Type the whole amount paid, with any VAT in it. Paid from petty cash? Enter it in the petty cash book, and it comes here by itself.</p>
     </div>
     ${await (async () => {
       const vid = d?.vehicle_id || inv?.vehicle_id || null;
@@ -99,13 +98,13 @@ async function jcForm(req, ctx) {
   function calcRow(tr){ if(!tr) return;
     const q = Number(tr.querySelector('[name=c_qty]')?.value)||0;
     const u = Number(tr.querySelector('[name=c_cost]')?.value)||0;
-    const tick = tr.querySelector('.vtick');
+    const vat = tr.querySelector('[name=c_vat_on]')?.value === '1';
     const base = q*u;
-    const t = base + (tick && tick.checked ? base*VAT_RATE/100 : 0);
+    const t = base + (vat ? base*VAT_RATE/100 : 0);
     const cell = tr.querySelector('.c_total'); if(cell) cell.textContent = money(t);
     recalcAll();
   }
-  function recalcAll(){ let s=0; document.querySelectorAll('#costTable tbody tr').forEach(tr=>{ if(tr.dataset.total){ s+=Number(tr.dataset.total)||0; return; } const q=Number(tr.querySelector('[name=c_qty]')?.value)||0; const u=Number(tr.querySelector('[name=c_cost]')?.value)||0; const tick=tr.querySelector('.vtick'); const b=q*u; s += b + (tick&&tick.checked ? b*VAT_RATE/100 : 0); }); const box=document.getElementById('allTotal'); if(box) box.textContent=money(s); }
+  function recalcAll(){ let s=0; document.querySelectorAll('#costTable tbody tr').forEach(tr=>{ if(tr.dataset.total){ s+=Number(tr.dataset.total)||0; return; } const q=Number(tr.querySelector('[name=c_qty]')?.value)||0; const u=Number(tr.querySelector('[name=c_cost]')?.value)||0; const vat=tr.querySelector('[name=c_vat_on]')?.value==='1'; const b=q*u; s += b + (vat ? b*VAT_RATE/100 : 0); }); const box=document.getElementById('allTotal'); if(box) box.textContent=money(s); }
   function addCost(){const t=document.getElementById('costTpl');const tr=t.content.firstElementChild.cloneNode(true);document.querySelector('#costTable tbody').appendChild(tr); tr.querySelector('[name=c_desc]').focus(); }
   recalcAll();
   </script>`;
@@ -222,19 +221,19 @@ async function jcShow(req, ctx) {
   const t = L.jcTotals(costs);
   const inv = await L.getDoc(d.invoice_id, "invoice");
   const invT = inv ? await L.totalsOf("invoice", inv.id) : null;
-  const lines = costs.map((c) => [c.description + (c.supplier_ref ? ` (${c.supplier_ref})` : "") + (Number(c.wage_id) ? ` · On payslip PS-${String(c.wage_id).padStart(4, "0")}; change the payslip first.` : "") + (c.petty_id ? ` · From petty cash PC-${String(c.petty_id).padStart(4, "0")}; change it in the petty cash book.` : ""), String(c.qty), L.fmt(c.unit_cost), L.fmt(c.vat || 0), L.fmt(c.qty * c.unit_cost + (c.vat || 0))]);
-  const totals = table(["", "KES"], [
+  const lines = costs.map((c) => [c.description + (Number(c.vat) ? ` (includes VAT ${L.fmt(c.vat)})` : "") + (c.supplier_ref ? ` (${c.supplier_ref})` : "") + (Number(c.wage_id) ? ` · On payslip PS-${String(c.wage_id).padStart(4, "0")}; change the payslip first.` : "") + (c.petty_id ? ` · From petty cash PC-${String(c.petty_id).padStart(4, "0")}; change it in the petty cash book.` : ""), String(c.qty), L.fmt(c.unit_cost), L.fmt(c.qty * c.unit_cost + (c.vat || 0))]);
+  const totals = table(["", "KES"], !t.vat ? [["Total job cost", L.fmt(t.jobCost)]] : [
     ["Job cost", L.fmt(t.jobCost)], ["VAT on receipts", L.fmt(t.vat)], ["Total, job cost with VAT", L.fmt(t.total)]]);
   const main = `<div class="grid g2">
     <div class="card"><h2>${esc(d.number)}</h2>
       <p>${esc((await L.customer(d.customer_id))?.name || "Individual")} · ${esc((await L.vehicle(d.vehicle_id))?.reg_no || "—")}</p>
-      <p>${L.longDate(d.doc_date)} · job cost <b>KES ${L.fmt(t.jobCost)}</b> · VAT ${L.fmt(t.vat)} · total ${L.fmt(t.total)}${invT ? ` · sale ${L.fmt(invT.subtotal)} · profit ${L.fmt(invT.subtotal - t.jobCost)}` : ""}</p>
+      <p>${L.longDate(d.doc_date)} · job cost <b>KES ${L.fmt(t.jobCost)}</b>${t.vat ? ` · VAT ${L.fmt(t.vat)} · total ${L.fmt(t.total)}` : ""}${invT ? ` · sale ${L.fmt(invT.subtotal)} · profit ${L.fmt(invT.subtotal - t.jobCost)}` : ""}</p>
       <div class="actions"><a class="btn gold" href="/doc/jobcard/${id}">Print / Save PDF</a><a class="btn ghost" href="/job-cards/${id}/edit">Edit</a>
       <a class="btn ghost" href="/work-reports/new?jobcard=${id}">Work report</a>
       ${inv ? `<a class="btn ghost" href="/invoices/${inv.id}">Invoice</a><a class="btn ghost" href="/release-notes/new?invoice=${inv.id}">Release note</a>` : ""}</div>
       <p class="muted">Labour on this job card is part of its job cost. Salaries, standby pay and commission are counted through payroll.</p>
     </div>
-    <div class="card"><h2>Costs</h2>${table(["Description", "Quantity", "Amount each", "VAT", "Total"], lines)}
+    <div class="card"><h2>Costs</h2>${table(["Description", "Quantity", "Amount each", "Total"], lines)}
       ${totals}
       ${hours.length ? `<h3>Hours (old way)</h3>${table(["Person", "Hours"], hours.map((h) => [h.name, String(h.hours)]))}` : ""}
     </div>

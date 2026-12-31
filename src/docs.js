@@ -533,9 +533,9 @@ async function jobCardDoc(id, user) {
   ])}
   ${sec("Work Done", text(d.note))}
   ${table(
-    [["No.", "y c", "9mm"], ["Description", "y"], ["Quantity", "g c", "18mm"], ["Amount each", "g n", "26mm"], ["VAT", "g n", "18mm"], ["Total (KES)", "g n", "25mm"]],
-    costs.map((x, i) => [i + 1, `<span class="d">${esc(x.description)}${x.supplier_ref ? ` (${esc(x.supplier_ref)})` : ""}</span>`,
-      x.qty, fmt(x.unit_cost), x.vat ? fmt(x.vat) : "", fmt(x.qty * x.unit_cost + (x.vat || 0))]),
+    [["No.", "y c", "9mm"], ["Description", "y"], ["Quantity", "g c", "18mm"], ["Amount each", "g n", "26mm"], ["Total (KES)", "g n", "25mm"]],
+    costs.map((x, i) => [i + 1, `<span class="d">${esc(x.description)}${x.supplier_ref ? ` (${esc(x.supplier_ref)})` : ""}${x.vat ? ` (includes VAT ${fmt(x.vat)})` : ""}</span>`,
+      x.qty, fmt(x.unit_cost), fmt(x.qty * x.unit_cost + (x.vat || 0))]),
     "No costs recorded yet.",
   )}
   ${summary(
@@ -544,8 +544,8 @@ async function jobCardDoc(id, user) {
       : "",
     [
       { box: true, label: "Total Job Cost", value: fmt(t.jobCost) },
-      { label: "VAT on receipts", value: fmt(t.vat) },
-      { box: true, label: "Total with VAT", value: fmt(t.total) },
+      t.vat && { label: "VAT on receipts", value: fmt(t.vat) },
+      t.vat && { box: true, label: "Total with VAT", value: fmt(t.total) },
       invT && { label: `Sale on ${inv.number}`, sub: "without VAT", value: fmt(invT.subtotal) },
       invT && { box: true, label: "Job Profit", value: fmt(invT.subtotal - t.jobCost) },
     ],
@@ -637,6 +637,7 @@ export async function payslipDoc(w, user) {
     [3, `<span class="d">Commission on the garage's profit</span>${Number(w.profit_base) ? `<br><small>Profit before commission: KES ${fmt(w.profit_base)}</small>` : ""}`, "", "", fmt(w.commission)],
   ];
   if (labourLines.length) {
+    if (Number(w.labour_typed)) rows.push([rows.length + 1, `<span class="d">Labour</span>`, "", "", fmt(w.labour_typed)]);
     for (const x of labourLines) rows.push([rows.length + 1, `<span class="d">Labour · ${esc(x.jc_number)}</span>`, esc(x.qty), fmt(x.unit_cost), fmt((Number(x.qty) || 0) * (Number(x.unit_cost) || 0))]);
   } else {
     rows.push([4, `<span class="d">Labour, with the month's pay</span>`, "", "", fmt(w.labour)]);
