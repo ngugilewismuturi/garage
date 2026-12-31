@@ -355,6 +355,8 @@ export const labourAlreadyPaid = (userId, from, to, wageId = null) => Q.all(`SEL
       AND NOT (c.paid_from='payroll' AND c.wage_id IS NULL)
       AND (c.wage_id IS NULL OR c.wage_id<>?)
     ORDER BY j.doc_date, j.id, c.id`, userId, from, to, wageId);
+// What was paid for one unit, VAT included: the job card shows and takes this figure.
+export const jcPaidEach = (c) => r2((Number(c.unit_cost) || 0) + (Number(c.qty) ? (Number(c.vat) || 0) / Number(c.qty) : 0));
 export const jcLineCost = (c) => r2((Number(c.qty) || 0) * (Number(c.unit_cost) || 0));
 
 /* ---------- audit ---------- */

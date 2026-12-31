@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Phase 9 checks: the simpler job card. One job card with oil filter from the store 2 x 800,
-# brake pads bought 1 x 3,000 with VAT, engine oil (consumable) 4 x 900, staff labour 1 x 2,500
+# brake pads bought 1 x 3,480, VAT inside, engine oil (consumable) 4 x 900, staff labour 1 x 2,500
 # (with the month's pay) and outside labour 1 x 1,500 (M-Pesa). Run on the seeded test copy
 # (.testdata) with the test server up. The migration check uses a copy of the database made
 # before this phase, in backups/before-freebuff-phase9-2026-12-24/garage.db.
@@ -50,7 +50,7 @@ JC0=$(job_cost)
 VAT0=$(in_vat)
 S0=$(stock_now)
 
-# One job card: oil filter from the store 2 x 800; brake pads bought 1 x 3,000 with VAT;
+# One job card: oil filter from the store 2 x 800; brake pads bought 1 x 3,480, VAT inside;
 # engine oil (consumable) 4 x 900; staff labour 1 x 2,500 (with the month's pay);
 # outside labour "Machining – Kamau" 1 x 1,500 (M-Pesa).
 post_jc() { # post_jc PATH QTY_STOCK
@@ -58,7 +58,7 @@ post_jc() { # post_jc PATH QTY_STOCK
   curl -s -b "$JAR" -o /dev/null -w '%{http_code} %{redirect_url}' -X POST "$BASE$path" \
     --data-urlencode "doc_date=$D" --data-urlencode "note=Phase 9 check" --data-urlencode "reg_no=KDA 999Q" \
     --data-urlencode "c_kind=stock" --data-urlencode "c_desc=Oil filter" --data-urlencode "c_part=$PID" --data-urlencode "c_worker=" --data-urlencode "c_worker_name=" --data-urlencode "c_qty=$sqty" --data-urlencode "c_cost=800" --data-urlencode "c_vat_on=0" --data-urlencode "c_paid_from=cash" --data-urlencode "c_ref=" \
-    --data-urlencode "c_kind=bought" --data-urlencode "c_desc=Brake pads" --data-urlencode "c_part=" --data-urlencode "c_worker=" --data-urlencode "c_worker_name=" --data-urlencode "c_qty=1" --data-urlencode "c_cost=3000" --data-urlencode "c_vat_on=1" --data-urlencode "c_paid_from=cash" --data-urlencode "c_ref=R9" \
+    --data-urlencode "c_kind=bought" --data-urlencode "c_desc=Brake pads" --data-urlencode "c_part=" --data-urlencode "c_worker=" --data-urlencode "c_worker_name=" --data-urlencode "c_qty=1" --data-urlencode "c_cost=3480" --data-urlencode "c_vat_on=1" --data-urlencode "c_paid_from=cash" --data-urlencode "c_ref=R9" \
     --data-urlencode "c_kind=consumable" --data-urlencode "c_desc=Engine oil" --data-urlencode "c_part=" --data-urlencode "c_worker=" --data-urlencode "c_worker_name=" --data-urlencode "c_qty=4" --data-urlencode "c_cost=900" --data-urlencode "c_vat_on=0" --data-urlencode "c_paid_from=cash" --data-urlencode "c_ref=" \
     --data-urlencode "c_kind=labour" --data-urlencode "c_desc=Labour" --data-urlencode "c_part=" --data-urlencode "c_worker=$WID" --data-urlencode "c_worker_name=$WNAME" --data-urlencode "c_qty=1" --data-urlencode "c_cost=2500" --data-urlencode "c_vat_on=0" --data-urlencode "c_paid_from=payroll" --data-urlencode "c_ref=" \
     --data-urlencode "c_kind=labour" --data-urlencode "c_desc=Machining – Kamau" --data-urlencode "c_part=" --data-urlencode "c_worker=outside" --data-urlencode "c_worker_name=Kamau" --data-urlencode "c_qty=1" --data-urlencode "c_cost=1500" --data-urlencode "c_vat_on=0" --data-urlencode "c_paid_from=mpesa" --data-urlencode "c_ref="
@@ -81,7 +81,7 @@ grep -q "Labour on this job card is part of its job cost. Salaries, standby pay 
 grep -q "Hours (old way)" /tmp/p9_show.html && bad "new job card shows an old hours table" || ok "new job card shows no hours table"
 curl -s -b "$JAR" -o /tmp/p9_print.html "$BASE/doc/jobcard/$JCID"
 grep -q "12,200.00" /tmp/p9_print.html && grep -q "12,680.00" /tmp/p9_print.html && grep -q "480.00" /tmp/p9_print.html && ok "job card print shows 12,200 job cost, 480 VAT and 12,680 total" || bad "job card print totals wrong"
-grep -q "Description" /tmp/p9_print.html && grep -q "Amount each" /tmp/p9_print.html && grep -q "Total with VAT" /tmp/p9_print.html && ok "job card print has the simple columns and total" || bad "job card print columns missing"
+grep -q "Description" /tmp/p9_print.html && grep -q "Amount each" /tmp/p9_print.html && grep -q "Total paid" /tmp/p9_print.html && ok "job card print has the simple columns and total" || bad "job card print columns missing"
 grep -q "Labour on this job card is part of its job cost. Salaries, standby pay and commission are counted through payroll." /tmp/p9_print.html && ok "job card print has the new closing note" || bad "job card print closing note missing"
 grep -q "Hours (old way)" /tmp/p9_print.html && bad "new job card print shows old hours" || ok "new job card print shows no old hours"
 

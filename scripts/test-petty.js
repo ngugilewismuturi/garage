@@ -223,7 +223,7 @@ try {
   const waitingAfter = sectionAfter((await call(`/petty-cash?day=${D}`)).text, "Waiting for a job card");
   check("the 1,160 part leaves the waiting list", !waitingAfter.includes("Brake hose"), strip(waitingAfter).slice(0, 200));
   const newShow = (await call(`/job-cards/${newJc}`)).text;
-  check("new job card shows the line from petty cash", newShow.includes(`From petty cash ${pcNo}; change it in the petty cash book.`) && newShow.includes("1,000.00") && newShow.includes("160.00"));
+  check("new job card shows the line from petty cash", newShow.includes(`From petty cash ${pcNo}; change it in the petty cash book.`) && newShow.includes("1,160.00") && newShow.includes(">160.00"));
 
   // 5. The next day brings forward 1,500.
   const pageD2 = (await call(`/petty-cash?day=${D2}`)).text;

@@ -51,8 +51,8 @@ reports and stock, then month-end reports, then payroll. The online copy is read
   the due date typed on it (“14 days” or a date). The dashboard's **Money owed to us** opens
   Debts, and a director, manager and the sales person see **Promises due today**.
 - Job cards have one simple line layout: **Description**, **Quantity**, **Amount each** (the whole
-  amount paid, VAT included) and **Total**, worked out while typing. New lines record no VAT, so the
-  VAT summary has no input VAT for them. A job card
+  amount paid), a **VAT** tick for a receipt that has VAT, and **Total**, worked out while typing. The
+  tick takes the VAT inside the amount out of the job cost and puts it in the VAT summary to claim. A job card
   does not change the stock: a part taken from the store is marked out on the Parts page. Lines saved
   before this layout keep their store part, technician and payment when the card is edited, and
   lines from a payslip or the petty cash book are locked and changed there. New lines name no

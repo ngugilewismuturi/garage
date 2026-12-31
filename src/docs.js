@@ -4,7 +4,7 @@
 // and a contact footer with round icons. Styles live in public/documents.css.
 import { allSettings, PHOTOS_ON } from "./db.js";
 import * as Q from "./dbx.js";
-import { getDoc, customer, vehicle, totalsOf, vatRate, fmt, longDate, moneyWords, invoiceStatus, today, monthClosed, r2, jcTotals } from "./lib.js";
+import { getDoc, customer, vehicle, totalsOf, vatRate, fmt, longDate, moneyWords, invoiceStatus, today, monthClosed, r2, jcTotals, jcPaidEach } from "./lib.js";
 import { CHECK_ITEMS, CONDITION_GROUPS, nameMark } from "./views.js";
 import { isBoss } from "./access.js";
 
@@ -533,9 +533,9 @@ async function jobCardDoc(id, user) {
   ])}
   ${sec("Work Done", text(d.note))}
   ${table(
-    [["No.", "y c", "9mm"], ["Description", "y"], ["Quantity", "g c", "18mm"], ["Amount each", "g n", "26mm"], ["Total (KES)", "g n", "25mm"]],
-    costs.map((x, i) => [i + 1, `<span class="d">${esc(x.description)}${x.supplier_ref ? ` (${esc(x.supplier_ref)})` : ""}${x.vat ? ` (includes VAT ${fmt(x.vat)})` : ""}</span>`,
-      x.qty, fmt(x.unit_cost), fmt(x.qty * x.unit_cost + (x.vat || 0))]),
+    [["No.", "y c", "9mm"], ["Description", "y"], ["Quantity", "g c", "18mm"], ["Amount each", "g n", "26mm"], ["VAT in it", "g n", "20mm"], ["Total (KES)", "g n", "25mm"]],
+    costs.map((x, i) => [i + 1, `<span class="d">${esc(x.description)}${x.supplier_ref ? ` (${esc(x.supplier_ref)})` : ""}</span>`,
+      x.qty, fmt(jcPaidEach(x)), x.vat ? fmt(x.vat) : "", fmt(x.qty * x.unit_cost + (x.vat || 0))]),
     "No costs recorded yet.",
   )}
   ${summary(
@@ -544,8 +544,8 @@ async function jobCardDoc(id, user) {
       : "",
     [
       { box: true, label: "Total Job Cost", value: fmt(t.jobCost) },
-      t.vat && { label: "VAT on receipts", value: fmt(t.vat) },
-      t.vat && { box: true, label: "Total with VAT", value: fmt(t.total) },
+      t.vat && { label: "VAT to claim", value: fmt(t.vat) },
+      t.vat && { box: true, label: "Total paid", value: fmt(t.total) },
       invT && { label: `Sale on ${inv.number}`, sub: "without VAT", value: fmt(invT.subtotal) },
       invT && { box: true, label: "Job Profit", value: fmt(invT.subtotal - t.jobCost) },
     ],
