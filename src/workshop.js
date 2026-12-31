@@ -59,11 +59,11 @@ async function jcForm(req, ctx) {
     return `<tr class="crow">
     <td style="min-width:140px"><select name="c_kind" onchange="kindChanged(this)" style="min-width:155px">${opt([...L.JC_KINDS], k, kindLabels)}</select></td>
     <td><input name="c_desc" value="${esc(c.description || "")}" placeholder="Item or work" list="partNames" style="min-width:170px"></td>
-    <td class="pcell" style="min-width:180px;display:${k === "stock" ? "" : "none"}"><select name="c_part" onchange="partPicked(this)"><option value="">— no part —</option>
-      ${partChoices.map((p) => `<option value="${p.id}" data-cost="${p.cost}" data-name="${esc(p.name)}"${Number(c.part_id) === p.id ? " selected" : ""}>${esc(p.name)} · KES ${L.fmt(p.cost)}</option>`).join("")}</select></td>
-    <td class="wcell" style="min-width:190px;display:${isLabour ? "" : "none"}">
+    <td style="min-width:180px"><div class="pbox" style="display:${k === "stock" ? "" : "none"}"><select name="c_part" onchange="partPicked(this)"><option value="">— no part —</option>
+      ${partChoices.map((p) => `<option value="${p.id}" data-cost="${p.cost}" data-name="${esc(p.name)}"${Number(c.part_id) === p.id ? " selected" : ""}>${esc(p.name)} · KES ${L.fmt(p.cost)}</option>`).join("")}</select></div></td>
+    <td style="min-width:190px"><div class="wbox" style="display:${isLabour ? "" : "none"}">
       <select name="c_worker" onchange="kindChanged(this)">${staff.map((u) => `<option value="${u.id}"${workerVal === String(u.id) ? " selected" : ""}>${esc(staffNames[u.id])}</option>`).join("")}<option value="outside"${outside ? " selected" : ""}>Someone outside</option></select>
-      <input name="c_worker_name" value="${esc(c.worker_name || "")}" placeholder="Name of the outside person" style="margin-top:4px;display:${outside ? "" : "none"}">
+      <input name="c_worker_name" value="${esc(c.worker_name || "")}" placeholder="Name of the outside person" style="margin-top:4px;display:${outside ? "" : "none"}"></div>
     </td>
     <td style="width:70px"><input name="c_qty" type="number" step="0.01" value="${qty}" oninput="calcRow(this.closest('tr'))"></td>
     <td style="width:110px"><input name="c_cost" type="number" step="0.01" value="${c.unit_cost ?? ""}" oninput="calcRow(this.closest('tr'))" style="min-width:90px"></td>
@@ -131,7 +131,7 @@ async function jcForm(req, ctx) {
   function partPicked(sel){ if(!sel.value) return; const tr=sel.closest('tr'); const o=sel.selectedOptions[0]; const desc=tr.querySelector('[name=c_desc]'); const cost=tr.querySelector('[name=c_cost]'); const kind=tr.querySelector('[name=c_kind]'); if(desc) desc.value=o.dataset.name||''; if(kind) kind.value='stock'; if(cost) cost.value=o.dataset.cost||''; calcRow(tr); }
   function kindChanged(el){ if(!el) return; const tr=el.closest('tr'); if(!tr) return;
     const kind=tr.querySelector('[name=c_kind]').value;
-    const pcell=tr.querySelector('.pcell'), wcell=tr.querySelector('.wcell');
+    const pcell=tr.querySelector('.pbox'), wcell=tr.querySelector('.wbox');
     if(pcell) pcell.style.display = kind==='stock' ? '' : 'none';
     if(wcell) wcell.style.display = kind==='labour' ? '' : 'none';
     const worker=tr.querySelector('[name=c_worker]'); const wname=tr.querySelector('[name=c_worker_name]'); const paid=tr.querySelector('[name=c_paid_from]');
